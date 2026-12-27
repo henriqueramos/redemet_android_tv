@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <link rel="stylesheet" href="leaflet.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body, #map { width: 100%; height: 100%; margin: 0; background: #10151b; }
+    body { overflow: hidden; font-family: sans-serif; color: #eef4f8; }
+    .panel { position: absolute; z-index: 1000; background: rgba(10,18,26,.91); border: 1px solid rgba(255,255,255,.25); border-radius: 12px; box-shadow: 0 4px 18px #0008; }
+    #toolbar { top: 18px; left: 18px; right: 18px; min-height: 58px; padding: 10px 14px; display: flex; align-items: center; gap: 14px; }
+    #title { font-size: 22px; font-weight: 700; margin-right: auto; }
+    button { color: #fff; background: #1769aa; border: 2px solid transparent; border-radius: 9px; padding: 10px 18px; font-size: 16px; font-weight: 700; }
+    button:focus { outline: none; border-color: #fff; background: #2489d4; }
+    #status { font-size: 14px; color: #b8c7d1; }
+    #clean-bar { top: 18px; right: 18px; padding: 12px 18px; font-size: 18px; font-weight: 700; }
+    #legend { left: 18px; bottom: 18px; width: 360px; max-height: 330px; padding: 12px; overflow-y: auto; }
+    #legend h2 { font-size: 17px; margin: 0 0 7px; }
+    .radar { padding: 6px 0; border-bottom: 1px solid #ffffff22; font-size: 13px; }
+    .radar strong { display: block; color: #fff; }
+    .radar span { color: #b8c7d1; }
+    .leaflet-control-attribution { font-size: 11px; }
+    .city-label { background: #1c5c83; color: #fff; border: 0; box-shadow: none; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div id="toolbar" class="panel">
+    <div id="title">REDEMET · Radar MAXCAPPI</div>
+    <div id="status">Carregando cache...</div>
+    <button id="auto" onclick="cycleAuto()">Auto: desligado</button>
+    <button id="zoomOut" onclick="zoomMap(-1)">−</button>
+    <button id="zoomIn" onclick="zoomMap(1)">+</button>
+    <button id="legendButton" onclick="toggleLegend()">Legenda: visível</button>
+    <button id="mapMode" onclick="toggleMapMode()">Mapa: parado</button>
+    <button id="startFocus" onclick="toggleStartFocus()">Início</button>
+    <button id="refresh" aria-label="Atualizar" title="Atualizar" onclick="Redemet.refresh()">↻</button>
+  </div>
+  <div id="clean-bar" class="panel" style="display:none">Aguardando atualização</div>
+  <div id="legend" class="panel">
+    <h2>Radares e atualização</h2>
+    <div id="radar-list">Aguardando dados...</div>
+  </div>
+  <script src="leaflet.js"></script>
+  <script>
+    const map = L.map('map', {
+      zoomControl: false,
+      attributionControl: true,
+      minZoom: 3,
+      maxZoom: 11
+    }).setView([0, 0], 2);
+    map.attributionControl.setPrefix('Leaflet · @henriqueramos');
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+    const overlays = [];
+    let picoUpdateText = 'Aguardando atualização';
+    let appConfig = { cities: [] };
+
+    function setStatus(text) { document.getElementById('status').textContent = text; }
+    function setAppConfig(config) {
+      appConfig = config || { cities: [] };
+      picoUpdateText = (appConfig.target_radar_label || 'Radar') + ' · aguardando atualização';
+      document.getElementById('clean-bar').textContent = picoUpdateText;
+      const view = appConfig.default_view || {};
+      if (view.lat != null && view.lon != null) {
+        map.setView([Number(view.lat), Number(view.lon)], Number(view.zoom || 4), { animate: false });
+      }
+      (appConfig.cities || []).forEach(city => L.circleMarker([Number(city.lat), Number(city.lon)], { radius: 8, color: '#fff', fillColor: '#28a9ff', fillOpacity: 1 }).addTo(map).bindTooltip(city.name, { permanent: true, direction: 'top', className: 'city-label' }));
+    }
+    function setCleanMode(active) {
+      document.getElementById('toolbar').style.display = active ? 'none' : 'flex';
+      document.getElementById('legend').style.display = active ? 'none' : 'block';
+      const cleanBar = document.getElementById('clean-bar');
+      cleanBar.textContent = picoUpdateText;
+      cleanBar.style.display = active ? 'block' : 'none';
+    }
+    const autoOptions = [0, 1, 5, 10, 30];
+    let autoIndex = 0;
+    function setAutoMinutesDisplay(minutes) {
+      autoIndex = Math.max(0, autoOptions.indexOf(Number(minutes)));
+      document.getElementById('auto').textContent = autoOptions[autoIndex] ? 'Auto: ' + autoOptions[autoIndex] + ' min' : 'Auto: desligado';
+    }
+    function cycleAuto() {
+      autoIndex = (autoIndex + 1) % autoOptions.length;
+      const minutes = autoOptions[autoIndex];
+      setAutoMinutesDisplay(minutes);
+      Redemet.setAutoMinutes(minutes);
+    }
+    function focusControl(id) { document.getElementById(id).focus(); }
+    function toggleLegend() {
+      const legend = document.getElementById('legend');
+      const button = document.getElementById('legendButton');
+      const hidden = legend.style.display === 'none';
+      legend.style.display = hidden ? 'block' : 'none';
+      button.textContent = hidden ? 'Legenda: visível' : 'Legenda: mostrar';
+    }
+    function setMapMode(active) {
+      document.getElementById('mapMode').textContent = active ? 'Mapa: ativo' : 'Mapa: parado';
+      setStatus(active ? 'Modo mapa: setas movimentam' : 'Modo menu');
+    }
+    function toggleMapMode() {
+      const active = document.getElementById('mapMode').textContent !== 'Mapa: ativo';
+      setMapMode(active);
+    }
+    let startAtConfiguredCity = false;
+    function setStartFocusDisplay(enabled) {
+      startAtConfiguredCity = !!enabled;
+      document.getElementById('startFocus').textContent = startAtConfiguredCity ? 'Início: ' + (appConfig.start_city_label || 'cidade') : 'Início: mapa';
+    }
+    function setInitialFocus(enabled) {
+      setStartFocusDisplay(enabled);
+      if (enabled) {
+        const city = (appConfig.cities || []).find(item => item.id === appConfig.start_city);
+        if (city) map.setView([Number(city.lat), Number(city.lon)], 9, { animate: false });
+      }
+    }
+    function toggleStartFocus() {
+      setStartFocusDisplay(!startAtConfiguredCity);
+      Redemet.setStartCity(startAtConfiguredCity);
+      const city = (appConfig.cities || []).find(item => item.id === appConfig.start_city);
+      if (startAtConfiguredCity && city) map.setView([Number(city.lat), Number(city.lon)], 9, { animate: false });
+      else {
+        const view = appConfig.default_view || {};
+        map.setView([Number(view.lat || 0), Number(view.lon || 0)], Number(view.zoom || 2), { animate: false });
+      }
+    }
+    function clearOverlays() { while (overlays.length) map.removeLayer(overlays.pop()); }
+    function formatRadarTime(value) {
+      if (!value) return 'sem imagem disponível';
+      const utc = new Date(value.replace(' ', 'T') + 'Z');
+      if (isNaN(utc.getTime())) return value;
+      // REDEMET timestamps are UTC; this app is for Brazil's GMT-3 display.
+      const local = new Date(utc.getTime() - 3 * 60 * 60 * 1000);
+      const pad = n => String(n).padStart(2, '0');
+      return 'Atualizado ' + pad(local.getUTCDate()) + '/' + pad(local.getUTCMonth() + 1) + '/'
+        + local.getUTCFullYear() + ' ' + pad(local.getUTCHours()) + ':' + pad(local.getUTCMinutes())
+        + ':' + pad(local.getUTCSeconds()) + ' BRT';
+    }
+    function flatten(value) {
+      const result = [];
+      (value || []).forEach(item => Array.isArray(item) ? item.forEach(child => result.push(child)) : result.push(item));
+      return result;
+    }
+    function setRadarData(root) {
+      clearOverlays();
+      const radars = flatten(root && root.data && root.data.radar);
+      const list = document.getElementById('radar-list');
+      list.innerHTML = '';
+      let available = 0;
+      radars.forEach(radar => {
+        const row = document.createElement('div');
+        row.className = 'radar';
+        row.innerHTML = '<strong>' + (radar.nome || radar.localidade || 'Radar') + '</strong><span>'
+          + formatRadarTime(radar.data) + '</span>';
+        list.appendChild(row);
+        if (radar.localidade === appConfig.target_radar || String(radar.id) === String(appConfig.target_radar)) {
+          picoUpdateText = (appConfig.target_radar_label || radar.nome || 'Radar') + ' · ' + formatRadarTime(radar.data);
+          document.getElementById('clean-bar').textContent = picoUpdateText;
+        }
+        if (!radar.path || radar.lat_min == null) return;
+        const bounds = [[Number(radar.lat_min), Number(radar.lon_min)], [Number(radar.lat_max), Number(radar.lon_max)]];
+        const overlay = L.imageOverlay(radar.path, bounds, { opacity: .70, interactive: false }).addTo(map);
+        overlays.push(overlay);
+        available++;
+      });
+      if (available) setStatus(available + ' imagens · cache/API');
+    }
+    function panMap(horizontal, vertical) { map.panBy([horizontal * 180, vertical * 130], { animate: false }); }
+    function zoomMap(direction) {
+      const next = map.getZoom() + direction;
+      if (next >= map.getMinZoom() && next <= map.getMaxZoom()) map.setZoom(next, { animate: false });
+    }
+    document.getElementById('auto').focus();
+  </script>
+</body>
+</html>
