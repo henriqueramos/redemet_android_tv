@@ -46,6 +46,16 @@ activates the focused button. In map-navigation mode, the D-pad pans the map
 and OK returns to the toolbar. Zoom is also available through the visible `−`
 and `+` buttons.
 
+## Screenshots
+
+The configured toolbar and controls:
+
+![Radar REDEMET controls](assets/screenshots/radar-controls.png)
+
+The clean mode, showing only the configured target radar update:
+
+![Radar REDEMET clean mode](assets/screenshots/radar-clean-mode.png)
+
 ### Menu button
 
 The physical Menu key is configurable in `config.json`:

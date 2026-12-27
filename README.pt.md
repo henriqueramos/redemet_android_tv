@@ -58,6 +58,16 @@ botão selecionado. Com `Mapa: ativo`, as setas movimentam o mapa e OK retorna
 ao menu. O zoom também pode ser alterado diretamente pelos botões visíveis `−`
 e `+`.
 
+## Capturas de tela
+
+A barra com os controles configurados:
+
+![Controles do Radar REDEMET](assets/screenshots/radar-controls.png)
+
+O modo limpo, exibindo somente a atualização do radar-alvo configurado:
+
+![Modo limpo do Radar REDEMET](assets/screenshots/radar-clean-mode.png)
+
 ## Parametrização do botão Menu
 
 O botão físico de três linhas pode ser configurado no `config.json`:
