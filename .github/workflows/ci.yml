@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build, lint and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate public configuration
+        run: jq empty app/src/main/assets/config.example.json
+
+      - name: Refuse private configuration and generated files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e app/src/main/assets/config.json
+          test -z "$(git ls-files app/src/main/assets/config.json)"
+          test -z "$(git ls-files | grep -E '(^|/)(build|\.gradle)(/|$)|\.apk$' || true)"
+
+      - name: Check shell syntax
+        run: bash -n tools/docker-build.sh
+
+      - name: Build, lint and test with the project toolchain
+        run: ./tools/docker-build.sh testReleaseUnitTest lintRelease assembleRelease
