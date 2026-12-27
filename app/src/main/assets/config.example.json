@@ -1,0 +1,18 @@
+{
+  "api_endpoint": "https://api-redemet.decea.mil.br/produtos/radar/maxcappi",
+  "api_key": "PUT_YOUR_REDEMET_API_KEY_HERE",
+  "area": "al,be,bv,cn,cz,ga,jr,mq,mo,mn,mi,nt,pl,pc,pv,sv,sn,st,sg,sf,ua,sl,sr,tt,tf,tm",
+  "animation": 1,
+  "default_view": {"lat": -14.2, "lon": -51.9, "zoom": 4},
+  "start_city": "rio",
+  "start_city_label": "Rio de Janeiro",
+  "target_radar": "pc",
+  "target_radar_label": "Pico do Couto/RJ",
+  "menu_keycode": 82,
+  "menu_action": "toggle_clean_mode",
+  "cities": [
+    {"id": "sao_paulo", "name": "São Paulo", "lat": -23.5505, "lon": -46.6333},
+    {"id": "brasilia", "name": "Brasília", "lat": -15.7939, "lon": -47.8828},
+    {"id": "rio", "name": "Rio de Janeiro", "lat": -22.9068, "lon": -43.1729}
+  ]
+}
